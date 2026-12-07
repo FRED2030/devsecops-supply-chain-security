@@ -1,0 +1,50 @@
+# Only admit images that were signed by THIS repository's supply-chain workflow
+# on the main branch, and that carry a signed SPDX SBOM attestation.
+#
+# Sigstore keyless: there is no private key to steal. The signing identity is
+# the workflow itself, proven by GitHub's OIDC token, certified by Fulcio and
+# recorded in the public Rekor transparency log.
+#
+# mutateDigest rewrites the tag to the verified digest, so the pod runs exactly
+# the bytes that were checked.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-image-signature
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  matchConstraints:
+    resourceRules:
+      - { apiGroups: [""], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
+  matchConditions:
+    - name: secureship-namespace
+      expression: request.namespace == 'secureship'
+  matchImageReferences:
+    - glob: ghcr.io/fred2030/*
+  credentials:
+    secrets: [ghcr-pull]   # only needed while the GHCR package is private
+  validationConfigurations:
+    mutateDigest: true
+    verifyDigest: true
+    required: true
+  attestors:
+    - name: pipeline
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: ^https://github\.com/FRED2030/devsecops-supply-chain-security/\.github/workflows/supply-chain\.yml@refs/heads/main$
+        ctlog:
+          url: https://rekor.sigstore.dev
+  attestations:
+    - name: sbom
+      intoto:
+        type: https://spdx.dev/Document
+  validations:
+    - expression: images.containers.map(image, verifyImageSignatures(image, [attestors.pipeline])).all(e, e > 0)
+      message: Image is not signed by the SecureShip pipeline on main.
+    - expression: images.containers.map(image, verifyAttestationSignatures(image, attestations.sbom, [attestors.pipeline])).all(e, e > 0)
+      message: Image has no SBOM attestation signed by the SecureShip pipeline.

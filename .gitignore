@@ -1,0 +1,4 @@
+cover.out
+*.spdx.json
+/secureship
+.env

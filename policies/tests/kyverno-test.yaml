@@ -1,0 +1,31 @@
+# Offline policy tests:  kyverno test policies/tests
+# verify-image-signature needs the network (registry + Rekor), so it is tested
+# end-to-end on kind instead (scripts/e2e-kind.sh).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: secureship-policies
+policies:
+  - ../workload-security.yaml
+resources:
+  - resources.yaml
+results:
+  - { isValidatingPolicy: true, policy: restrict-image-registries, kind: Pod, result: pass,
+      resources: [good, bad-latest, bad-untagged, bad-root, bad-privileged, bad-no-limits] }
+  - { isValidatingPolicy: true, policy: restrict-image-registries, kind: Pod, result: fail,
+      resources: [bad-registry] }
+
+  - { isValidatingPolicy: true, policy: disallow-latest-tag, kind: Pod, result: pass,
+      resources: [good, bad-registry, bad-root, bad-privileged, bad-no-limits] }
+  - { isValidatingPolicy: true, policy: disallow-latest-tag, kind: Pod, result: fail,
+      resources: [bad-latest, bad-untagged] }
+
+  - { isValidatingPolicy: true, policy: require-hardened-pods, kind: Pod, result: pass,
+      resources: [good, bad-registry, bad-latest, bad-untagged, bad-no-limits] }
+  - { isValidatingPolicy: true, policy: require-hardened-pods, kind: Pod, result: fail,
+      resources: [bad-root, bad-privileged] }
+
+  - { isValidatingPolicy: true, policy: require-resource-limits, kind: Pod, result: pass,
+      resources: [good, bad-registry, bad-latest, bad-untagged, bad-root, bad-privileged] }
+  - { isValidatingPolicy: true, policy: require-resource-limits, kind: Pod, result: fail,
+      resources: [bad-no-limits] }

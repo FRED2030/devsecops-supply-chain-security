@@ -1,0 +1,76 @@
+# Test pods for `kyverno test`. `good` passes every rule; each `bad-*` pod
+# breaks exactly one rule.
+apiVersion: v1
+kind: Pod
+metadata: { name: good, namespace: secureship }
+spec:
+  securityContext: { runAsNonRoot: true }
+  containers:
+    - name: app
+      image: ghcr.io/fred2030/secureship:sha-0123456
+      resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+      securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: bad-registry, namespace: secureship }
+spec:
+  securityContext: { runAsNonRoot: true }
+  containers:
+    - name: app
+      image: docker.io/library/nginx:1.27
+      resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+      securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: bad-latest, namespace: secureship }
+spec:
+  securityContext: { runAsNonRoot: true }
+  containers:
+    - name: app
+      image: ghcr.io/fred2030/secureship:latest
+      resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+      securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: bad-untagged, namespace: secureship }
+spec:
+  securityContext: { runAsNonRoot: true }
+  containers:
+    - name: app
+      image: ghcr.io/fred2030/secureship
+      resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+      securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: bad-root, namespace: secureship }
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/fred2030/secureship:sha-0123456
+      resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+      securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: bad-privileged, namespace: secureship }
+spec:
+  securityContext: { runAsNonRoot: true }
+  containers:
+    - name: app
+      image: ghcr.io/fred2030/secureship:sha-0123456
+      resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+      securityContext: { allowPrivilegeEscalation: true, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: bad-no-limits, namespace: secureship }
+spec:
+  securityContext: { runAsNonRoot: true }
+  containers:
+    - name: app
+      image: ghcr.io/fred2030/secureship:sha-0123456
+      securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
