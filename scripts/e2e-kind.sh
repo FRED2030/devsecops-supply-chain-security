@@ -42,7 +42,18 @@ if [[ -n "${GHCR_TOKEN:-}" ]]; then
       --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   done
 fi
-kubectl apply -f policies/workload-security.yaml -f policies/verify-image-signature.yaml
+# Helm's --wait returns when the pods are Ready, which can be a few seconds
+# before Kyverno's own policy-validation webhook accepts connections. Retry
+# until it answers, so the test does not depend on that race.
+kubectl -n kyverno rollout status deployment/kyverno-admission-controller --timeout=300s >/dev/null
+for attempt in $(seq 30); do
+  if out=$(kubectl apply -f policies/workload-security.yaml -f policies/verify-image-signature.yaml 2>&1); then
+    echo "$out"
+    break
+  fi
+  [[ $attempt == 30 ]] && { echo "$out"; fail "Kyverno webhook never accepted the policies"; }
+  sleep 5
+done
 
 # A hardened pod that satisfies every policy except, possibly, the image checks.
 pod() {
