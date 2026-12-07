@@ -6,6 +6,37 @@ The pipeline secures the path from a commit to a running pod. Every image it shi
 
 The workload is a small Go API in a 16 MB distroless image. The point of the project is the pipeline and the admission controls around it.
 
+## Verify it yourself (live)
+
+Every push to `main` publishes a signed image. You don't have to trust this README: check it.
+
+| | |
+|---|---|
+| **Image** | [ghcr.io/fred2030/secureship](https://github.com/FRED2030/devsecops-supply-chain-security/pkgs/container/secureship) (public) |
+| **Build provenance** | [Attestations for this repository](https://github.com/FRED2030/devsecops-supply-chain-security/attestations) |
+| **Pipeline runs** | [supply-chain workflow](https://github.com/FRED2030/devsecops-supply-chain-security/actions/workflows/supply-chain.yml): the `e2e` job shows signed in, unsigned out |
+
+```bash
+IMAGE=ghcr.io/fred2030/secureship:sha-0dd3413bcabefe3f2fbb5a350a380bef10f70139
+
+# Signed by this repository's workflow on main, recorded in the public Rekor log
+cosign verify "$IMAGE" \
+  --certificate-identity https://github.com/FRED2030/devsecops-supply-chain-security/.github/workflows/supply-chain.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+# SLSA build provenance (needs the GitHub CLI)
+gh attestation verify "oci://$IMAGE" --repo FRED2030/devsecops-supply-chain-security
+
+# The unsigned twin from the same commit fails: "no signatures found"
+cosign verify ghcr.io/fred2030/secureship:unsigned-0dd3413bcabefe3f2fbb5a350a380bef10f70139 \
+  --certificate-identity-regexp '.*' --certificate-oidc-issuer-regexp '.*'
+
+# Run it
+docker run --rm -p 8080:8080 "$IMAGE" & sleep 2; curl -s localhost:8080/version
+```
+
+No cosign installed? Use the container: `docker run --rm ghcr.io/sigstore/cosign/cosign:v3.1.6 verify ...`.
+
 ## How it works
 
 ```mermaid
